@@ -70,10 +70,16 @@ class AuthService(
 
     fun refresh(request: HttpServletRequest, response: HttpServletResponse): TokenResponse {
         val refreshToken = extractRefreshCookie(request)
-            ?: throw BusinessException(ErrorCodes.TOKEN_INVALID, "No refresh token", 401)
+        if (refreshToken == null) {
+            clearRefreshCookie(request, response)
+            throw BusinessException(ErrorCodes.TOKEN_INVALID, "No refresh token", 401)
+        }
 
         val value = redis.opsForValue().getAndDelete("refresh:$refreshToken")
-            ?: throw BusinessException(ErrorCodes.TOKEN_EXPIRED, "Refresh token expired or already used", 401)
+        if (value == null) {
+            clearRefreshCookie(request, response)
+            throw BusinessException(ErrorCodes.TOKEN_EXPIRED, "Refresh token expired or already used", 401)
+        }
 
         val parts   = value.split(":")
         val userId  = parts[0]
@@ -93,10 +99,7 @@ class AuthService(
 
     fun logout(request: HttpServletRequest, response: HttpServletResponse) {
         extractRefreshCookie(request)?.let { redis.delete("refresh:$it") }
-        response.addHeader(
-            "Set-Cookie",
-            "refresh_token=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax",
-        )
+        clearRefreshCookie(request, response)
     }
 
     // ── Member OTP login ─────────────────────────────────────────────────────
@@ -157,11 +160,23 @@ class AuthService(
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private fun setRefreshCookie(request: HttpServletRequest?, response: HttpServletResponse, token: String) {
-        val maxAge = refreshTtl.seconds.toInt()
+        writeRefreshCookie(request, response, token, refreshTtl.seconds.toInt())
+    }
+
+    private fun clearRefreshCookie(request: HttpServletRequest?, response: HttpServletResponse) {
+        writeRefreshCookie(request, response, "", 0)
+    }
+
+    private fun writeRefreshCookie(
+        request: HttpServletRequest?,
+        response: HttpServletResponse,
+        token: String,
+        maxAgeSeconds: Int,
+    ) {
         val isSecure = request?.isSecure == true || request?.getHeader("X-Forwarded-Proto") == "https"
         val sameSite = if (isSecure) "None" else "Lax"
         val secureFlag = if (isSecure) "; Secure" else ""
-        val cookie = "refresh_token=$token; HttpOnly; Path=/; Max-Age=$maxAge; SameSite=$sameSite$secureFlag"
+        val cookie = "refresh_token=$token; HttpOnly; Path=/; Max-Age=$maxAgeSeconds; SameSite=$sameSite$secureFlag"
         response.addHeader("Set-Cookie", cookie)
     }
 
