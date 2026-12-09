@@ -27,7 +27,15 @@ export type PaymentGatewayConfig = {
   provider: 'PAYSTACK' | 'LEMONSQUEEZY' | 'FLUTTERWAVE';
   publicKey?: string;
   secretKey?: string;
+  storeId?: string;
+  encryptionKey?: string;
   webhookSecret?: string;
+};
+
+export type GatewayTestResponse = {
+  success: boolean;
+  provider: string;
+  message: string;
 };
 
 export type NominatimLocationResult = {
@@ -99,6 +107,11 @@ export async function checkSetupStatus() {
 
 export async function executeFirstRunSetup(payload: SetupPayload) {
   const res = await api.post<{ accessToken: string }>('/setup', payload);
+  return res.data;
+}
+
+export async function testGatewayConnection(config: PaymentGatewayConfig): Promise<GatewayTestResponse> {
+  const res = await api.post<GatewayTestResponse>('/setup/test-gateway', config);
   return res.data;
 }
 

@@ -29,3 +29,21 @@ export async function loadPayments(
   const res = await api.get<PaymentPage>('/payments', { params });
   return res.data;
 }
+
+export async function downloadPaymentReceipt(paymentId: string): Promise<void> {
+  const res = await api.get<Blob>(`/payments/${paymentId}/receipt`, {
+    responseType: 'blob',
+  });
+  const disposition = res.headers?.['content-disposition'] as string | undefined;
+  const match = disposition?.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] || `REC-${paymentId.slice(0, 8).toUpperCase()}.pdf`;
+
+  const url = window.URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}

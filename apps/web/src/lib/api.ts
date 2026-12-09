@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { AxiosHeaders } from 'axios';
 import { useAuthStore } from '@/stores/authStore';
 
 const getApiBaseUrl = () => {
@@ -65,10 +65,9 @@ api.interceptors.response.use(
           failedQueue.push({ resolve, reject });
         })
           .then((token) => {
-            if (!originalRequest.headers) {
-              originalRequest.headers = {};
-            }
-            originalRequest.headers.Authorization = `Bearer ${token}`;
+            const headers = AxiosHeaders.from(originalRequest.headers);
+            headers.set('Authorization', `Bearer ${token}`);
+            originalRequest.headers = headers;
             return api(originalRequest);
           })
           .catch((err) => Promise.reject(err));
@@ -86,10 +85,9 @@ api.interceptors.response.use(
         const newAccessToken = data.accessToken;
         useAuthStore.getState().setAccessToken(newAccessToken);
 
-        if (!originalRequest.headers) {
-          originalRequest.headers = {};
-        }
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+        const headers = AxiosHeaders.from(originalRequest.headers);
+        headers.set('Authorization', `Bearer ${newAccessToken}`);
+        originalRequest.headers = headers;
 
         processQueue(null, newAccessToken);
         return api(originalRequest);

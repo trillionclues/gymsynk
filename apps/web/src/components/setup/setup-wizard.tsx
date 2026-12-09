@@ -119,6 +119,8 @@ export function SetupWizard() {
   const [gwProvider, setGwProvider] = useState<'PAYSTACK' | 'LEMONSQUEEZY' | 'FLUTTERWAVE'>('PAYSTACK');
   const [gwPublicKey, setGwPublicKey] = useState('');
   const [gwSecretKey, setGwSecretKey] = useState('');
+  const [gwStoreId, setGwStoreId] = useState('');
+  const [gwEncryptionKey, setGwEncryptionKey] = useState('');
   const [gwWebhookSecret, setGwWebhookSecret] = useState('');
 
   const [operatingHours, setOperatingHours] = useState<OperatingHourPayload[]>(DEFAULT_HOURS);
@@ -161,9 +163,16 @@ export function SetupWizard() {
       setError('Please enter a branch location name.');
       return;
     }
-    if (step === 4 && paymentMode === 'FULL_PROCESSING' && (!gwPublicKey.trim() || !gwSecretKey.trim())) {
-      setError('Please provide your gateway public and secret keys for Full Online Payment Processing.');
-      return;
+    if (step === 4 && paymentMode === 'FULL_PROCESSING') {
+      if (gwProvider === 'LEMONSQUEEZY') {
+        if (!gwSecretKey.trim() || !gwStoreId.trim()) {
+          setError('Please provide your LemonSqueezy API Key and Store ID.');
+          return;
+        }
+      } else if (!gwPublicKey.trim() || !gwSecretKey.trim()) {
+        setError('Please provide your gateway public and secret keys for Full Online Payment Processing.');
+        return;
+      }
     }
     if (step === 5 && plans.length === 0) {
       setError('Please add at least one membership plan.');
@@ -207,8 +216,10 @@ export function SetupWizard() {
         paymentMode === 'FULL_PROCESSING'
           ? {
               provider: gwProvider,
-              publicKey: gwPublicKey.trim(),
+              publicKey: gwProvider === 'LEMONSQUEEZY' ? undefined : gwPublicKey.trim() || undefined,
               secretKey: gwSecretKey.trim(),
+              storeId: gwProvider === 'LEMONSQUEEZY' ? gwStoreId.trim() || undefined : undefined,
+              encryptionKey: gwProvider === 'FLUTTERWAVE' ? gwEncryptionKey.trim() || undefined : undefined,
               webhookSecret: gwWebhookSecret.trim() || undefined,
             }
           : undefined,
@@ -370,6 +381,10 @@ export function SetupWizard() {
             setGwPublicKey={setGwPublicKey}
             gwSecretKey={gwSecretKey}
             setGwSecretKey={setGwSecretKey}
+            gwStoreId={gwStoreId}
+            setGwStoreId={setGwStoreId}
+            gwEncryptionKey={gwEncryptionKey}
+            setGwEncryptionKey={setGwEncryptionKey}
             gwWebhookSecret={gwWebhookSecret}
             setGwWebhookSecret={setGwWebhookSecret}
           />

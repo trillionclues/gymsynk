@@ -1,8 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
-import { CameraOff, MapPin, ScanLine } from 'lucide-react';
-import { QrScannerCamera } from './qr-scanner-camera';
+import { LoaderCircle, MapPin, QrCode, RefreshCw } from 'lucide-react';
 import { ScannerControls } from './scanner-controls';
 import { ScannerResultOverlay } from './scanner-result-overlay';
 import { useScannerStation } from '@/hooks/use-scanner-station';
@@ -10,21 +8,14 @@ import { cn } from '@/lib/utils';
 
 export function ScannerPage() {
   const station = useScannerStation();
-  const { submitQr } = station;
-
   const activeLocation = station.locations.find((l) => l.id === station.locationId);
-
-  const handleDetected = useCallback(
-    (token: string) => {
-      void submitQr(token);
-    },
-    [submitQr],
-  );
+  const ttlTotal = station.deskQr?.ttlSeconds ?? 120;
+  const ttlPct = Math.max(0, Math.min(100, (station.deskQrTtl / ttlTotal) * 100));
 
   const statusText = station.busy
-    ? 'Processing scan…'
+    ? 'Processing check-in…'
     : station.locationId
-    ? 'Ready — waiting for QR scan'
+    ? 'Active — members can scan this QR'
     : 'Choose a location first';
 
   const statusColor = station.busy
@@ -39,10 +30,10 @@ export function ScannerPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[color:var(--color-border)]">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-[color:var(--color-text-strong)] sm:text-2xl">
-            Scanner Station
+            Check-in Station
           </h1>
           <p className="text-xs text-[color:var(--color-text-muted)] mt-0.5">
-            Continuous camera QR decoding & manual member number check-in
+            Display this rotating QR for members to scan, or check in via OTP / member number
           </p>
         </div>
 
@@ -70,10 +61,56 @@ export function ScannerPage() {
 
       <section className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
         <div className="space-y-3">
-          <QrScannerCamera
-            enabled={Boolean(station.locationId) && !station.busy}
-            onDetected={handleDetected}
-          />
+          {/* Desk QR Card */}
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-6 sm:p-8 shadow-[0_4px_16px_var(--color-shadow-md)]">
+            <div className="mb-4 flex w-full items-center justify-between">
+              <div className="flex items-center gap-2">
+                <QrCode className="h-4 w-4 text-[color:var(--color-accent)]" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-[color:var(--color-text-muted)]">
+                  Member Scan QR
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void station.refreshDeskQr()}
+                disabled={!station.locationId || station.loadingDeskQr}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-border)] px-2.5 py-1 text-xs font-medium text-[color:var(--color-text-muted)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-strong)] disabled:opacity-50"
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5', station.loadingDeskQr && 'animate-spin')} />
+                Refresh
+              </button>
+            </div>
+
+            <div className="flex h-[280px] w-[280px] items-center justify-center rounded-2xl border border-[color:var(--color-border)] bg-white p-4 sm:h-[320px] sm:w-[320px]">
+              {!station.locationId ? (
+                <p className="text-center text-xs text-neutral-500">Select a location to display QR</p>
+              ) : station.loadingDeskQr && !station.deskQr ? (
+                <LoaderCircle className="h-8 w-8 animate-spin text-neutral-400" />
+              ) : station.deskQr ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={station.deskQr.qrBase64}
+                  alt="Desk check-in QR code"
+                  className="h-full w-full object-contain"
+                />
+              ) : null}
+            </div>
+
+            <div className="mt-5 w-full max-w-[320px] space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-[color:var(--color-text-muted)]">
+                <span>Auto-rotates in</span>
+                <span className="font-mono font-semibold text-[color:var(--color-text-strong)]">
+                  {station.deskQrTtl}s
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--color-surface-2)]">
+                <div
+                  className="h-full bg-[color:var(--color-accent)] transition-all duration-1000"
+                  style={{ width: `${ttlPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
 
           <div className="flex items-center justify-between rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-5 py-3.5 shadow-xs">
             <div className="flex items-center gap-3">
@@ -89,15 +126,14 @@ export function ScannerPage() {
               />
               <div>
                 <p className="text-sm font-semibold text-[color:var(--color-text-strong)]">
-                  Scanner Station Status
+                  Check-in Station Status
                 </p>
                 <p className={cn('text-xs font-medium', statusColor)}>{statusText}</p>
               </div>
             </div>
-            <div className="hidden items-center gap-1.5 text-xs text-[color:var(--color-text-muted)] sm:flex">
-              <CameraOff className="h-3.5 w-3.5" />
-              Manual fallback active
-            </div>
+            <span className="hidden text-xs text-[color:var(--color-text-muted)] sm:inline">
+              OTP &amp; manual fallback ready
+            </span>
           </div>
         </div>
 
@@ -106,6 +142,14 @@ export function ScannerPage() {
           loadingLocations={station.loadingLocations}
           locationId={station.locationId}
           onLocationChange={station.setLocationId}
+          otpIdentifier={station.otpIdentifier}
+          onOtpIdentifierChange={station.setOtpIdentifier}
+          otpTarget={station.otpTarget}
+          otpCode={station.otpCode}
+          onOtpCodeChange={station.setOtpCode}
+          onRequestOtp={() => void station.requestOtp()}
+          onVerifyOtp={() => void station.verifyOtp()}
+          onResetOtp={station.resetOtp}
           manualMemberNumber={station.manualMemberNumber}
           onManualMemberNumberChange={station.setManualMemberNumber}
           overrideReason={station.overrideReason}

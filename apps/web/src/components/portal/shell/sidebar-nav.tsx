@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from './theme-toggle';
 import { logoutStaff } from '@/services/auth-service';
+import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 
 
@@ -213,10 +214,26 @@ export function SidebarNav({
 }) {
   const pathname  = usePathname();
   const user      = useAuthStore((s) => s.user);
+  const orgName   = useAuthStore((s) => s.orgName);
+  const setOrgName = useAuthStore((s) => s.setOrgName);
   const clearSession = useAuthStore((s) => s.clearSession);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (orgName) return;
+    let active = true;
+    api
+      .get<{ name: string }>('/organization/me')
+      .then((res) => {
+        if (active && res.data?.name) setOrgName(res.data.name);
+      })
+      .catch(() => { /* ignore */ });
+    return () => { active = false; };
+  }, [orgName, setOrgName]);
+
+  const brandName = orgName || 'GymSynk';
 
   const handleLogout = async () => {
     try { await logoutStaff(); } catch { /* ignore */ }
@@ -234,11 +251,19 @@ export function SidebarNav({
         className="sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 md:hidden"
         style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}
       >
-        <div
-          className="flex h-8 w-8 items-center justify-center border"
-          style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-strong)' }}
-        >
-          <IconBrand />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div
+            className="flex h-8 w-8 shrink-0 items-center justify-center border"
+            style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-strong)' }}
+          >
+            <IconBrand />
+          </div>
+          <span
+            className="truncate text-sm font-semibold tracking-tight"
+            style={{ fontFamily: 'var(--font-display)', color: 'var(--color-text-strong)', textTransform: 'uppercase', letterSpacing: '0.05em' }}
+          >
+            {brandName}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -295,7 +320,7 @@ export function SidebarNav({
             </button>
           ) : (
             <div className="flex w-full items-center justify-between px-4">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <div
                   className="flex h-[34px] w-[34px] shrink-0 items-center justify-center border"
                   style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-strong)' }}
@@ -303,10 +328,10 @@ export function SidebarNav({
                   <IconBrand />
                 </div>
                 <span
-                  className="text-sm font-semibold tracking-tight"
+                  className="truncate text-sm font-semibold tracking-tight"
                   style={{ fontFamily: 'var(--font-display)', color: 'var(--color-text-strong)', textTransform: 'uppercase', letterSpacing: '0.05em' }}
                 >
-                  GymSynk
+                  {brandName}
                 </span>
               </div>
               <button
