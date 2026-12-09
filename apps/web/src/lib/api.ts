@@ -96,8 +96,18 @@ api.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError, null);
         useAuthStore.getState().clearSession();
-        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-          window.location.href = '/login';
+        // Ensure the HttpOnly refresh_token cookie is cleared so proxy.ts does not bounce /login back to /dashboard
+        try {
+          await axios.post(`${apiBaseUrl}/auth/logout`, {}, { withCredentials: true });
+        } catch {
+          // Ignore logout errors; backend /auth/refresh also clears the cookie on failure
+        }
+        if (typeof window !== 'undefined') {
+          const isMemberRoute = window.location.pathname.startsWith('/member');
+          const loginPath = isMemberRoute ? '/member/login' : '/login';
+          if (window.location.pathname !== loginPath) {
+            window.location.href = loginPath;
+          }
         }
         return Promise.reject(refreshError);
       } finally {
