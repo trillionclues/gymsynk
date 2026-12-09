@@ -32,7 +32,15 @@ data class PaymentGatewayConfig(
     val provider: String = "PAYSTACK",
     val publicKey: String? = null,
     val secretKey: String? = null,
+    val storeId: String? = null,
+    val encryptionKey: String? = null,
     val webhookSecret: String? = null,
+)
+
+data class GatewayTestResponse(
+    val success: Boolean,
+    val provider: String,
+    val message: String,
 )
 
 data class SetupRequest(

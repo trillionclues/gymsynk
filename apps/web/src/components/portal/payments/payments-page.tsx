@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { loadPayments, type PaymentItem, type PaymentPage as PaymentPageType } from '@/services/payment-service';
+import { downloadPaymentReceipt, loadPayments, type PaymentPage as PaymentPageType } from '@/services/payment-service';
 import { MONO } from '@/lib/constants';
-import { CreditCard, AlertCircle, ChevronLeft, ChevronRight, Filter } from 'lucide-react';
+import { CreditCard, AlertCircle, ChevronLeft, ChevronRight, Download, LoaderCircle } from 'lucide-react';
 import { SheetSelect } from '@/components/ui/sheet-select';
 
 export function PaymentsPage() {
@@ -13,6 +13,19 @@ export function PaymentsPage() {
 
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const handleDownloadReceipt = async (paymentId: string) => {
+    setDownloadingId(paymentId);
+    setError(null);
+    try {
+      await downloadPaymentReceipt(paymentId);
+    } catch {
+      setError('Failed to download PDF receipt.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const fetchPayments = async (p = 0, st = statusFilter) => {
     setLoading(true);
@@ -92,7 +105,8 @@ export function PaymentsPage() {
                   <th className="px-6 py-3.5">Method</th>
                   <th className="px-6 py-3.5">Status</th>
                   <th className="px-6 py-3.5">Reference</th>
-                  <th className="px-6 py-3.5 text-right">Date & Time</th>
+                  <th className="px-6 py-3.5 text-right">Date &amp; Time</th>
+                  <th className="px-6 py-3.5 text-right">Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[color:var(--color-border)]">
@@ -128,6 +142,26 @@ export function PaymentsPage() {
                     </td>
                     <td className="px-6 py-4 text-right text-[11px] text-[color:var(--color-text-subtle)]" style={MONO}>
                       {new Date(p.createdAt).toLocaleString()}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      {p.paymentStatus === 'COMPLETED' ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadReceipt(p.id)}
+                          disabled={downloadingId === p.id}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-border)] bg-[color:var(--color-surface-2)] px-2.5 py-1.5 text-[11px] font-semibold text-[color:var(--color-text-strong)] hover:border-[color:var(--color-border-strong)] disabled:opacity-50"
+                          style={MONO}
+                        >
+                          {downloadingId === p.id ? (
+                            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Download className="h-3.5 w-3.5" />
+                          )}
+                          PDF
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-[color:var(--color-text-subtle)]" style={MONO}>—</span>
+                      )}
                     </td>
                   </tr>
                 ))}

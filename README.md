@@ -149,6 +149,10 @@ cd ../..
 pnpm dev:web
 ```
 
+export RESEND_API_KEY=re_xxxxxxxxxxxx
+export RESEND_FROM="GymSynk <onboarding@gymsynk.com>"
+./gradlew bootRun --args='--spring.profiles.active=dev'
+
 API on `:8080` · Frontend on `:3000`
 Demo credentials
 

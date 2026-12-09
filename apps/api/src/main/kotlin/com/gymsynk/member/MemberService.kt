@@ -3,6 +3,7 @@ package com.gymsynk.member
 import com.gymsynk.auth.AuthContext
 import com.gymsynk.common.exception.BusinessException
 import com.gymsynk.common.exception.ErrorCodes
+import com.gymsynk.common.util.orgPrefix
 import com.gymsynk.location.repository.LocationRepository
 import com.gymsynk.member.dto.*
 import com.gymsynk.member.entity.User
@@ -69,7 +70,7 @@ class MemberService(
 
         val organization = location.org
         val today = request.startDate ?: LocalDate.now(ZoneId.of(organization.timezone))
-        val memberNumber = nextMemberNumber()
+        val memberNumber = nextMemberNumber(organization.name)
         val member = userRepository.save(
             User(
                 org = organization,
@@ -151,9 +152,9 @@ class MemberService(
         )
     }
 
-    private fun nextMemberNumber(): String {
+    private fun nextMemberNumber(orgName: String): String {
         val nextValue = (entityManager.createNativeQuery("select nextval('member_number_seq')").singleResult as Number).toLong()
-        return "GS-%05d".format(nextValue)
+        return "${orgPrefix(orgName)}-%05d".format(nextValue)
     }
 
     private fun calculateEndDate(startDate: LocalDate, plan: MembershipPlan): LocalDate =

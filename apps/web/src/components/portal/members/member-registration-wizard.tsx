@@ -48,6 +48,35 @@ export function MemberRegistrationWizard({
     }
   }, [plans, locations, planId, locationId]);
 
+  const resetForm = () => {
+    setStep(1);
+    setFirstName('');
+    setLastName('');
+    setEmail('');
+    setPhone('');
+    if (plans[0]) {
+      setPlanId(plans[0].id);
+      setPaymentAmount(String(plans[0].price));
+    }
+    if (locations[0]) {
+      setLocationId(locations[0].id);
+    }
+    setSuccessMessage(null);
+    setErrorMessage(null);
+  };
+
+  useEffect(() => {
+    if (isOpen === false) {
+      resetForm();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  const handleClose = () => {
+    resetForm();
+    onClose?.();
+  };
+
   const selectedPlan = plans.find((plan) => plan.id === planId);
   const selectedLocation = locations.find((loc) => loc.id === locationId);
 
@@ -73,23 +102,13 @@ export function MemberRegistrationWizard({
       onSuccess?.();
 
       setTimeout(() => {
-        setStep(1);
-        setFirstName('');
-        setLastName('');
-        setEmail('');
-        setPhone('');
-        if (plans[0]) {
-          setPlanId(plans[0].id);
-          setPaymentAmount(String(plans[0].price));
-        }
-        if (locations[0]) {
-          setLocationId(locations[0].id);
-        }
-        setSuccessMessage(null);
+        resetForm();
         onClose?.();
       }, 1200);
-    } catch {
-      setErrorMessage('Registration failed. Check the input values and try again.');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string; error?: string } } })?.response?.data?.message
+        || (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      setErrorMessage(msg || 'Registration failed. Check the input values and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -175,7 +194,7 @@ export function MemberRegistrationWizard({
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-fade-up"
-          onClick={onClose}
+          onClick={handleClose}
         />
         <div className="relative my-auto w-full max-w-lg rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-6 shadow-2xl animate-scale-in z-10 text-[color:var(--color-text)]">
           <div className="flex items-start justify-between gap-4 border-b border-[color:var(--color-border)] pb-4 mb-4">
@@ -186,7 +205,7 @@ export function MemberRegistrationWizard({
             {onClose && (
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface-2)] p-1.5 text-[color:var(--color-text-muted)] hover:text-[color:var(--color-text-strong)] transition cursor-pointer"
               >
                 <X className="h-4 w-4" />

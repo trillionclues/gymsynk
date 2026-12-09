@@ -2,8 +2,11 @@ package com.gymsynk.organization
 
 import com.gymsynk.auth.JwtService
 import com.gymsynk.auth.dto.TokenResponse
+import com.gymsynk.common.crypto.CredentialEncryptor
 import com.gymsynk.common.exception.BusinessException
 import com.gymsynk.common.exception.ErrorCodes
+import com.gymsynk.payment.gateway.PaymentGatewayService
+import tools.jackson.databind.ObjectMapper
 import com.gymsynk.location.entity.Location
 import com.gymsynk.location.entity.OperatingHours
 import com.gymsynk.location.repository.LocationRepository
@@ -36,6 +39,9 @@ class SetupService(
     private val passwordEncoder: PasswordEncoder,
     private val jwtService: JwtService,
     private val redis: StringRedisTemplate,
+    private val credentialEncryptor: CredentialEncryptor,
+    private val paymentGatewayService: PaymentGatewayService,
+    private val objectMapper: ObjectMapper,
 ) {
     private val refreshTtl = Duration.ofDays(30)
 
@@ -61,6 +67,16 @@ class SetupService(
             .trim('-')
             .ifEmpty { "gymsynk-org" }
 
+        var encryptedGatewayConfig: String? = null
+        var gatewayProvider: String? = null
+        if (req.paymentMode == "FULL_PROCESSING") {
+            val gw = req.gatewayConfig
+                ?: throw BusinessException("INVALID_GATEWAY_CONFIG", "Gateway credentials are required for Full Online Payment Processing", 400)
+            paymentGatewayService.validateConfig(gw)
+            gatewayProvider = gw.provider.uppercase()
+            encryptedGatewayConfig = credentialEncryptor.encrypt(objectMapper.writeValueAsString(gw))
+        }
+
         // 1. Create Organization
         val organization = orgRepository.save(
             Organization(
@@ -69,6 +85,8 @@ class SetupService(
                 defaultCurrency = req.currency,
                 timezone = req.timezone,
                 paymentMode = req.paymentMode,
+                gatewayProvider = gatewayProvider,
+                gatewayConfigEncrypted = encryptedGatewayConfig,
                 setupComplete = true,
             )
         )

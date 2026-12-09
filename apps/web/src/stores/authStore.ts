@@ -13,8 +13,10 @@ interface SessionUser {
 interface AuthStore {
     accessToken: string | null;
     user: SessionUser | null;
+    orgName: string | null;
     setSession: (token: string, user: SessionUser) => void;
     setAccessToken: (token: string) => void;
+    setOrgName: (orgName: string) => void;
     clearSession: () => void;
 }
 
@@ -22,13 +24,15 @@ export const useAuthStore = create<AuthStore>()(
     persist((set) => ({
         accessToken: null,
         user: null,
+        orgName: null,
         setSession: (accessToken, user) => set({ accessToken, user }),
         setAccessToken: (accessToken) => set({ accessToken }),
-        clearSession: () => set({ accessToken: null, user: null }),
+        setOrgName: (orgName) => set({ orgName }),
+        clearSession: () => set({ accessToken: null, user: null, orgName: null }),
     }), {
         name: 'gymsynk-auth',
-        // never persist token — memory only. User metadata persists.
-        partialize: (state) => ({user: state.user}),
+        // never persist token — memory only. User & org metadata persist.
+        partialize: (state) => ({ user: state.user, orgName: state.orgName }),
     })
 )
 

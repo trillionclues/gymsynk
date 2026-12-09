@@ -1,8 +1,10 @@
 package com.gymsynk.common.audit
 
 import com.gymsynk.auth.requireAuthContext
+import jakarta.persistence.criteria.Predicate
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
+import org.springframework.data.jpa.domain.Specification
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.Authentication
@@ -47,7 +49,23 @@ class AuditController(private val auditLogRepository: AuditLogRepository) {
         val fromInstant = from?.let { LocalDate.parse(it).atStartOfDay().toInstant(java.time.ZoneOffset.UTC) }
         val toInstant = to?.let { LocalDate.parse(it).plusDays(1).atStartOfDay().toInstant(java.time.ZoneOffset.UTC) }
         val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
-        val resultPage = auditLogRepository.findFiltered(orgId, action?.takeIf { it.isNotBlank() }, fromInstant, toInstant, pageable)
+        val cleanAction = action?.takeIf { it.isNotBlank() }
+        val spec = Specification<AuditLog> { root, _, cb ->
+            val predicates = mutableListOf<Predicate>(
+                cb.equal(root.get<java.util.UUID>("orgId"), orgId)
+            )
+            if (cleanAction != null) {
+                predicates += cb.equal(root.get<String>("action"), cleanAction)
+            }
+            if (fromInstant != null) {
+                predicates += cb.greaterThanOrEqualTo(root.get("createdAt"), fromInstant)
+            }
+            if (toInstant != null) {
+                predicates += cb.lessThanOrEqualTo(root.get("createdAt"), toInstant)
+            }
+            cb.and(*predicates.toTypedArray())
+        }
+        val resultPage = auditLogRepository.findAll(spec, pageable)
         val content = resultPage.content.map { a ->
             AuditLogResponse(
                 id = a.id,

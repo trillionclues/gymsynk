@@ -33,7 +33,12 @@ export function proxy(request: NextRequest) {
     pathname !== '/member/login' &&
     !isAuthenticated
   ) {
-    return NextResponse.redirect(new URL('/member/login', request.url));
+    const loginUrl = new URL('/member/login', request.url);
+    const nextPath = `${pathname}${request.nextUrl.search}`;
+    if (nextPath && nextPath !== '/member') {
+      loginUrl.searchParams.set('next', nextPath);
+    }
+    return NextResponse.redirect(loginUrl);
   }
 
   return NextResponse.next();

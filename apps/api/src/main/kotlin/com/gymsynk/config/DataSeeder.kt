@@ -37,7 +37,7 @@ class DataSeeder(
 ) {
     private val log = LoggerFactory.getLogger(DataSeeder::class.java)
 
-    @EventListener(ApplicationReadyEvent::class)
+    // @EventListener(ApplicationReadyEvent::class)
     @Transactional
     fun seed() {
         if (orgRepository.count() > 0) {

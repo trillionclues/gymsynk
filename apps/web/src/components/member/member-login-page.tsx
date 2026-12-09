@@ -7,7 +7,7 @@ import {
   useCallback,
   type FormEvent,
 } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { requestMemberOtp, verifyMemberOtp } from '@/services/auth-service';
 import { decodeSessionUser } from '@/lib/jwt';
 import { useAuthStore } from '@/stores/authStore';
@@ -45,8 +45,10 @@ function validateEmail(v: string): string | null {
 type Stage = 'request' | 'verify';
 
 export function MemberLoginPage() {
-  const router     = useRouter();
-  const setSession = useAuthStore((s) => s.setSession);
+  const router       = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath     = searchParams.get('next');
+  const setSession   = useAuthStore((s) => s.setSession);
 
   const [stage,   setStage]   = useState<Stage>('request');
   const [email,   setEmail]   = useState('');
@@ -127,7 +129,7 @@ export function MemberLoginPage() {
       clearCooldown();
       const sessionUser = decodeSessionUser(accessToken, email.trim());
       setSession(accessToken, sessionUser);
-      router.push('/member');
+      router.push(nextPath && nextPath.startsWith('/member') ? nextPath : '/member');
     } catch (err: unknown) {
       const status = (err as { response?: { status: number } })?.response?.status;
       setError(
